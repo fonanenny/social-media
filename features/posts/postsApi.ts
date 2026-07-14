@@ -86,3 +86,19 @@ export async function createPost(image: File, caption: string): Promise<void> {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 }
+
+// Save sebuah post
+export async function savePost(postId: number): Promise<void> {
+  await api.post(`/posts/${postId}/save`);
+}
+
+// Unsave sebuah post
+export async function unsavePost(postId: number): Promise<void> {
+  await api.delete(`/posts/${postId}/save`);
+}
+
+// Ambil daftar post yang disimpan
+export async function getSavedPosts(): Promise<Post[]> {
+  const response = await api.get('/me/saved');
+  return response.data.data.posts ?? response.data.data;
+}

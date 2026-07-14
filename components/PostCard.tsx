@@ -5,17 +5,30 @@ import Link from 'next/link';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { likePost, unlikePost, type Post } from '@/features/posts/postsApi';
+import {
+  likePost,
+  unlikePost,
+  savePost,
+  unsavePost,
+  type Post,
+} from '@/features/posts/postsApi';
 import { useMutation } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useRef } from 'react';
 
 dayjs.extend(relativeTime);
 
-export default function PostCard({ post }: { post: Post }) {
+export default function PostCard({
+  post,
+  initialSaved = false,
+}: {
+  post: Post;
+  initialSaved?: boolean;
+}) {
   const [liked, setLiked] = useState(post.likedByMe);
   const [likeCount, setLikeCount] = useState(post.likeCount);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(initialSaved);
+  const savedRef = useRef(initialSaved);
   const queryClient = useQueryClient();
 
   const likeMutation = useMutation({
@@ -46,8 +59,30 @@ export default function PostCard({ post }: { post: Post }) {
     });
   };
 
+  const saveMutation = useMutation({
+    mutationFn: (wasSaved: boolean) =>
+      wasSaved ? unsavePost(post.id) : savePost(post.id),
+    onError: () => {
+      setSaved((prev) => !prev);
+      savedRef.current = !savedRef.current;
+    },
+  });
+
+  const saveProcessingRef = useRef(false);
+
   const handleSave = () => {
-    setSaved((prev) => !prev);
+    if (saveProcessingRef.current) return;
+    saveProcessingRef.current = true;
+
+    const currentlySaved = savedRef.current;
+    savedRef.current = !currentlySaved;
+    setSaved(!currentlySaved);
+
+    saveMutation.mutate(currentlySaved, {
+      onSettled: () => {
+        saveProcessingRef.current = false;
+      },
+    });
   };
 
   return (

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
-import { getPosts } from '@/features/posts/postsApi';
+import { getFeed, getSavedPosts } from '@/features/posts/postsApi';
 import PostCard from '@/components/PostCard';
 import type { RootState } from '@/app/store';
 
@@ -15,9 +15,17 @@ export default function Home() {
     isError,
   } = useQuery({
     queryKey: ['feed'],
-    queryFn: getPosts,
+    queryFn: getFeed,
     enabled: !!user, // cuma jalan kalau user sudah login
   });
+
+  const { data: savedPosts, isLoading: savedLoading } = useQuery({
+    queryKey: ['savedPosts'],
+    queryFn: getSavedPosts,
+    enabled: !!user,
+  });
+
+  const savedIds = new Set(savedPosts?.map((p) => p.id) ?? []);
 
   if (!user) {
     return (
@@ -29,7 +37,7 @@ export default function Home() {
     );
   }
 
-  if (isLoading) {
+  if (isLoading || savedLoading) {
     return (
       <div className='flex min-h-screen items-center justify-center'>
         <p className='text-muted-foreground'>Memuat feed...</p>
@@ -53,7 +61,11 @@ export default function Home() {
         </p>
       )}
       {posts?.map((post) => (
-        <PostCard key={post.id} post={post} />
+        <PostCard
+          key={post.id}
+          post={post}
+          initialSaved={savedIds.has(post.id)}
+        />
       ))}
     </div>
   );
