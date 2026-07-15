@@ -48,7 +48,15 @@ export default function MyProfilePage() {
     onSuccess: (updatedProfile) => {
       queryClient.invalidateQueries({ queryKey: ['me'] });
       if (token) {
-        dispatch(setCredentials({ user: updatedProfile, token }));
+        dispatch(
+          setCredentials({
+            user: {
+              ...updatedProfile,
+              phone: updatedProfile.phone ?? undefined,
+            },
+            token,
+          })
+        );
       }
       setOpen(false);
     },
