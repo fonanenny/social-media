@@ -10,8 +10,16 @@ import {
   unlikePost,
   savePost,
   unsavePost,
+  getPostLikes,
   type Post,
 } from '@/features/posts/postsApi';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useMutation } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useRef } from 'react';
@@ -29,14 +37,21 @@ export default function PostCard({
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [saved, setSaved] = useState(initialSaved);
   const savedRef = useRef(initialSaved);
+  const [likesModalOpen, setLikesModalOpen] = useState(false);
+
+  const { data: likedByUsers, isLoading: likesLoading } = useQuery({
+    queryKey: ['postLikes', post.id],
+    queryFn: () => getPostLikes(post.id),
+    enabled: likesModalOpen,
+  });
   const queryClient = useQueryClient();
 
+  const likedRef = useRef(post.likedByMe);
+
   const likeMutation = useMutation({
-    mutationFn: () => (liked ? unlikePost(post.id) : likePost(post.id)),
+    mutationFn: (wasLiked: boolean) =>
+      wasLiked ? unlikePost(post.id) : likePost(post.id),
     onError: () => {
-      setLiked((prev) => !prev);
-      setLikeCount((prev) => (liked ? prev + 1 : prev - 1));
-      // paksa ambil ulang data terbaru dari server, biar sinkron
       queryClient.invalidateQueries({ queryKey: ['feed'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
@@ -45,16 +60,23 @@ export default function PostCard({
   const isProcessingRef = useRef(false);
 
   const handleLike = () => {
-    console.log('handleLike dipanggil untuk post', post.id);
     if (isProcessingRef.current) return;
     isProcessingRef.current = true;
 
-    setLiked((prev) => !prev);
-    setLikeCount((prev) => (liked ? prev - 1 : prev + 1));
+    const wasLiked = likedRef.current;
+    likedRef.current = !wasLiked;
+    setLiked(!wasLiked);
+    setLikeCount((prev) => (wasLiked ? prev - 1 : prev + 1));
 
-    likeMutation.mutate(undefined, {
+    likeMutation.mutate(wasLiked, {
+      onError: () => {
+        // rollback manual HANYA di sini, tanpa invalidateQueries yang bikin dobel
+        likedRef.current = wasLiked;
+        setLiked(wasLiked);
+        setLikeCount((prev) => (wasLiked ? prev + 1 : prev - 1));
+      },
       onSettled: () => {
-        isProcessingRef.current = false; // buka kunci setelah request selesai (sukses/gagal)
+        isProcessingRef.current = false;
       },
     });
   };
@@ -123,22 +145,29 @@ export default function PostCard({
       {/* Actions: like, comment, repost, save */}
       <div className='mb-2 flex items-center justify-between'>
         <div className='flex items-center gap-4'>
-          <button onClick={handleLike} className='flex items-center gap-1'>
-            <img
-              src='/icon-heart.png'
-              alt='Like'
-              className={`h-5 w-5 ${liked ? 'opacity-100' : 'opacity-60'}`}
-              style={
-                liked
-                  ? {
-                      filter:
-                        'invert(21%) sepia(94%) saturate(3000%) hue-rotate(357deg) brightness(95%) contrast(110%)',
-                    }
-                  : {}
-              }
-            />
-            <span className='text-sm text-foreground'>{likeCount}</span>
-          </button>
+          <div className='flex items-center gap-1'>
+            <button onClick={handleLike}>
+              <img
+                src='/icon-heart.png'
+                alt='Like'
+                className={`h-5 w-5 ${liked ? 'opacity-100' : 'opacity-60'}`}
+                style={
+                  liked
+                    ? {
+                        filter:
+                          'invert(21%) sepia(94%) saturate(3000%) hue-rotate(357deg) brightness(95%) contrast(110%)',
+                      }
+                    : {}
+                }
+              />
+            </button>
+            <button
+              onClick={() => setLikesModalOpen(true)}
+              className='text-sm text-foreground hover:underline'
+            >
+              {likeCount}
+            </button>
+          </div>
 
           <Link href={`/posts/${post.id}`} className='flex items-center gap-1'>
             <img
@@ -177,6 +206,47 @@ export default function PostCard({
         </Link>
         {post.caption}
       </p>
+
+      {/* Modal Liked By */}
+      <Dialog open={likesModalOpen} onOpenChange={setLikesModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Likes</DialogTitle>
+          </DialogHeader>
+
+          <div className='flex flex-col gap-3'>
+            {likesLoading && (
+              <p className='text-sm text-muted-foreground'>Memuat...</p>
+            )}
+
+            {likedByUsers && likedByUsers.length === 0 && (
+              <p className='text-sm text-muted-foreground'>
+                Belum ada yang like post ini.
+              </p>
+            )}
+
+            {likedByUsers?.map((u) => (
+              <Link
+                key={u.id}
+                href={`/profile/${u.username}`}
+                onClick={() => setLikesModalOpen(false)}
+                className='flex items-center gap-3'
+              >
+                <Avatar className='h-10 w-10'>
+                  <AvatarImage src={u.avatarUrl ?? undefined} />
+                  <AvatarFallback>{u.name[0]}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className='text-sm font-medium text-foreground'>
+                    {u.name}
+                  </p>
+                  <p className='text-xs text-muted-foreground'>@{u.username}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

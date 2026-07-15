@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMe, updateMe } from '@/features/profile/profileApi';
@@ -123,6 +124,21 @@ export default function MyProfilePage() {
           <p className='font-bold text-foreground'>{stats.likes}</p>
           <p className='text-xs text-muted-foreground'>Likes</p>
         </div>
+      </div>
+
+      <div className='mb-6 flex gap-4'>
+        <Link
+          href='/saved'
+          className='rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-secondary'
+        >
+          Saved Posts
+        </Link>
+        <Link
+          href='/me/likes'
+          className='rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-secondary'
+        >
+          My Likes
+        </Link>
       </div>
 
       {/* Modal Edit Profile */}

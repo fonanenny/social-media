@@ -42,8 +42,8 @@ export default function Navbar() {
 
   return (
     <nav className='relative flex items-center justify-between border-b border-border px-8 py-4'>
-      <Link href='/' className='text-xl font-bold text-foreground'>
-        Sociality
+      <Link href='/' className='flex items-center gap-2'>
+        <img src='/logo-sociality.png' alt='Sociality' className='h-8 w-auto' />
       </Link>
 
       <div className='relative w-full max-w-md'>

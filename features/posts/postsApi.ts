@@ -39,12 +39,12 @@ export async function getPosts(): Promise<Post[]> {
 
 // Like sebuah post
 export async function likePost(postId: number): Promise<void> {
-  await api.post(`/likes/${postId}`);
+  await api.post(`/posts/${postId}/like`);
 }
 
 // Unlike sebuah post
 export async function unlikePost(postId: number): Promise<void> {
-  await api.delete(`/likes/${postId}`);
+  await api.delete(`/posts/${postId}/like`);
 }
 
 export interface Comment {
@@ -100,5 +100,39 @@ export async function unsavePost(postId: number): Promise<void> {
 // Ambil daftar post yang disimpan
 export async function getSavedPosts(): Promise<Post[]> {
   const response = await api.get('/me/saved');
-  return response.data.data.posts ?? response.data.data;
+  const partialPosts = response.data.data.posts ?? response.data.data;
+
+  // Lengkapi tiap post dengan data penuh (author, likeCount, dll)
+  const fullPosts = await Promise.all(
+    partialPosts.map((p: { id: number }) => getPostById(String(p.id)))
+  );
+
+  return fullPosts;
+}
+
+// Hapus post milik sendiri
+export async function deletePost(postId: number): Promise<void> {
+  await api.delete(`/posts/${postId}`);
+}
+
+// Ambil post-post yang aku like
+export async function getMyLikes(): Promise<Post[]> {
+  const response = await api.get('/me/likes');
+  return response.data.data.posts;
+}
+
+export interface LikedByUser {
+  id: number;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  isFollowedByMe: boolean;
+  isMe: boolean;
+  followsMe: boolean;
+}
+
+// Ambil daftar user yang like sebuah post
+export async function getPostLikes(postId: number): Promise<LikedByUser[]> {
+  const response = await api.get(`/posts/${postId}/likes`);
+  return response.data.data.users;
 }

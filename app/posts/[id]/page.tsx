@@ -13,6 +13,7 @@ import {
   getComments,
   addComment,
   deleteComment,
+  deletePost,
 } from '@/features/posts/postsApi';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -59,6 +60,15 @@ export default function PostDetailPage() {
     },
   });
 
+  const deletePostMutation = useMutation({
+    mutationFn: () => deletePost(Number(id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['feed'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      router.push('/');
+    },
+  });
+
   if (postLoading) {
     return (
       <div className='flex min-h-screen items-center justify-center'>
@@ -98,24 +108,40 @@ export default function PostDetailPage() {
         {/* Detail - kolom kanan */}
         <div className='flex flex-1 flex-col md:w-1/2'>
           {/* Header post */}
-          <div className='mb-3 flex items-center gap-3'>
-            <Link href={`/profile/${post.author.username}`}>
-              <Avatar>
-                <AvatarImage src={post.author.avatarUrl ?? undefined} />
-                <AvatarFallback>{post.author.name[0]}</AvatarFallback>
-              </Avatar>
-            </Link>
-            <div>
-              <Link
-                href={`/profile/${post.author.username}`}
-                className='font-semibold text-foreground hover:underline'
-              >
-                {post.author.name}
+          <div className='mb-3 flex items-center justify-between'>
+            <div className='flex items-center gap-3'>
+              <Link href={`/profile/${post.author.username}`}>
+                <Avatar>
+                  <AvatarImage src={post.author.avatarUrl ?? undefined} />
+                  <AvatarFallback>{post.author.name[0]}</AvatarFallback>
+                </Avatar>
               </Link>
-              <p className='text-xs text-muted-foreground'>
-                {dayjs(post.createdAt).fromNow()}
-              </p>
+              <div>
+                <Link
+                  href={`/profile/${post.author.username}`}
+                  className='font-semibold text-foreground hover:underline'
+                >
+                  {post.author.name}
+                </Link>
+                <p className='text-xs text-muted-foreground'>
+                  {dayjs(post.createdAt).fromNow()}
+                </p>
+              </div>
             </div>
+
+            {currentUser?.id === post.author.id && (
+              <button
+                onClick={() => {
+                  if (confirm('Yakin ingin menghapus post ini?')) {
+                    deletePostMutation.mutate();
+                  }
+                }}
+                disabled={deletePostMutation.isPending}
+                className='text-xs text-destructive hover:underline'
+              >
+                {deletePostMutation.isPending ? 'Menghapus...' : 'Delete'}
+              </button>
+            )}
           </div>
 
           {/* Caption */}
@@ -136,6 +162,7 @@ export default function PostDetailPage() {
                 placeholder='Add a comment...'
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
+                className='flex-1'
               />
               <Button
                 disabled={
